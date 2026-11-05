@@ -1,0 +1,78 @@
+# Xiaoha AI Robot —— 基于 Spring AI 的智能对话平台
+
+一个完整的 AI 客服应用：SSE 流式对话、RAG 知识库客服、联网搜索增强、大文件分片上传与异步向量化。
+
+## 技术栈
+
+| 层 | 技术 |
+|---|---|
+| 后端 | Spring Boot 4.1 · JDK 17 · Spring AI 2.0（OpenAI 兼容端点接入 DeepSeek / 通义千问）· MyBatis-Plus |
+| 存储 | PostgreSQL + PGVector（HNSW 索引、余弦距离、1536 维） |
+| 前端 | Vue 3 · Vite · Pinia · Ant Design Vue · fetch-event-source |
+| 搜索 | SearXNG（自建元搜索引擎） |
+| 模型 | DeepSeek（对话/推理）、text-embedding-v1（向量化） |
+
+## 核心特性
+
+### 1. SSE 流式对话
+- `text/event-stream` 全链路流式输出，前端 fetch-event-source 渲染
+- DeepSeek `reasoningContent` 为累积值，后端用长度游标做差分，前端不重复渲染思考过程
+- 自定义 Advisor 实现两段式落库：用户消息随请求先落库，AI 消息在 `doFinally` 按信号类型兜底落库（正常完成/用户取消/异常分别标记完整性），前端对不完整回答渲染警示
+
+### 2. Advisor 责任链（Spring AI）
+四个自定义 `StreamAdvisor`，按 `getOrder()` 编排：
+- **记忆 Advisor（order=2）**：按 chatId 查最近 10 条历史（倒序捞、升序注入），拼接多轮上下文
+- **RAG 客服 Advisor（order=1）**：PGVector 向量检索 + 提示词模板重建
+- **联网搜索 Advisor（order=1）**：SearXNG 并发抓取 10 条结果（单条 7s 超时、completeOnTimeout 兜底）
+- **日志入库 Advisor（order=99）**：最内层，累积流内容并持久化
+
+### 3. RAG 知识库客服
+- Markdown 文档解析 → 切片 → 向量化 → PGVector 入库
+- 向量入库以 mdStorageId 作为元数据主键，删除文档时按元数据过滤清理对应向量
+- 异步解耦：上传合并后发布 Spring Event，向量化在独立线程池（核心 5 / 最大 10 / 队列 50，CallerRuns 反压，停机等待存量任务）中执行
+
+### 4. 大文件分片上传
+- 前端 spark-md5 在 **Web Worker** 中分片计算指纹（2MB/片、并发 3、单片失败重试 3 次 + 退避）
+- 后端按 `fileMd5 + chunk_index` 落盘，联合唯一键保证分片幂等
+- 断点续传：check 接口返回已传分片序号，前端仅补传缺失分片
+- 秒传：按 fileMd5 + 状态命中（排除上传中/失败），0 字节传输直接完成
+- 合并前校验分片记录数与分片文件完整性，按 chunk_index 排序合并
+
+## 快速开始
+
+### 后端
+```bash
+# 1. 准备 PostgreSQL 并启用 pgvector 扩展，执行 src/main/resources/sql 下的建表脚本
+# 2. 配置模型 API Key（DashScope / DeepSeek）
+export DASHSCOPE_API_KEY=sk-your-api-key
+
+# 3. 启动
+cd backend
+mvn spring-boot:run
+```
+
+### 前端
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+### 可选组件
+- SearXNG（联网搜索）：`docker run -p 8888:8080 searxng/searxng`
+
+## 项目结构
+
+```
+├── backend/                    # Spring Boot 后端
+│   └── src/main/java/org/gan/ai/robot/
+│       ├── advisor/            # 自定义 Advisor 链（记忆/RAG/联网/落库）
+│       ├── config/             # 线程池、ChatClient 等配置
+│       ├── controller/         # SSE 对话、知识库、分片上传接口
+│       ├── service/            # 业务实现
+│       └── event/              # 向量化异步事件
+└── frontend/                   # Vue 3 前端
+    └── src/
+        ├── utils/              # 分片上传、Web Worker MD5
+        └── views/              # 聊天页、知识库管理页
+```

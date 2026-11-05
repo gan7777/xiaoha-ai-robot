@@ -1,0 +1,20 @@
+# Java
+backend/target/
+*.class
+*.jar
+hs_err_pid*.log
+backend/logs/
+
+# Node
+frontend/node_modules/
+frontend/dist*/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# 本地配置与数据
+*.local
+chunk/
+chunks/

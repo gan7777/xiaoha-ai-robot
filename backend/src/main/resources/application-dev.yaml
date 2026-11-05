@@ -1,0 +1,57 @@
+spring:
+  ai:
+    openai:
+      base-url: https://dashscope.aliyuncs.com/compatible-mode/v1
+      api-key: ${DASHSCOPE_API_KEY:sk-your-api-key}
+
+      chat:                # <--- 缩进必须和 base-url 对齐
+        options:           # <--- 缩进必须和 chat 对齐
+          model: deepseek-v4.1-flash # <--- 冒号后有空格，先用这个模型测试
+      embedding:
+        model: text-embedding-v1
+    vectorstore:
+      pgvector:
+        index-type: hnsw
+        distance-type: cosine_distance
+        dimensions: 1536
+        max-document-batch-size: 10000
+        table-name: t_vector_store
+  servlet:
+    multipart: # 大文件分片上传：单片 5MB，上限必须大于单片大小
+      max-file-size: 10MB
+      max-request-size: 20MB
+  datasource:
+    driver-class-name: com.p6spy.engine.spy.P6SpyDriver
+    url: jdbc:p6spy:postgresql://localhost:5432/postgres
+    username: postgres
+    password: postgres
+    hikari:
+      pool-name: AI-Robot-HikariCP
+      auto-commit: true
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+      minimum-idle: 5
+      maximum-pool-size: 20
+      connection-test-query: SELECT 1
+      validation-timeout: 5000
+
+okhttp: # OkHttp 客户端配置
+  connect-timeout: 5000    # 建立连接的最大等待时间（毫秒）
+  read-timeout: 30000      # 读取数据的最大等待时间（毫秒）
+  write-timeout: 15000     # 写入数据的最大等待时间（毫秒）
+  max-idle-connections: 200 # 连接池中保持的最大空闲连接数
+  keep-alive-duration: 5   # 空闲连接在连接池中的存活时间（分钟）
+
+searxng: # SearXNG 搜索引擎配置
+  url: http://localhost:8888/search # SearXNG 服务的 API 端点地址
+  count: 10 # 每次从搜索结果中，提取的最大数量
+
+
+customer-service:
+  file-storage-path: D:\\java_workspace\\xiaoha-ai-robot # Markdown 问答文件存储路径
+  chunk-path: D:\\java_workspace\\xiaoha-ai-robot\\chunk # 分片文件存储路径
+  md-chunk-storage-path: D:\\java_workspace\\xiaoha-ai-robot\\chunks # 大文件分片暂存目录（合并成功后自动清理）
+  keep-chunks: false # 合并成功后自动清理分片文件与记录
+  model: deepseek-v4.1-flash # 模型名称（deepseek-v3/r1 已被 DashScope 下架，2026-10-27 实测 404 Model not exist）
+  temperature: 0.0 # 温度值

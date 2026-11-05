@@ -1,0 +1,28 @@
+spring:
+  application:
+    name: xiaoha-ai-robot-springboot
+  servlet:
+    encoding:
+      charset: UTF-8
+      force: true
+    multipart:
+      max-file-size: 10MB # 单个文件大小限制
+      max-request-size: 10MB # 总请求大小限制
+
+server:
+  port: 8082 # 与前端 vite 代理一致（前端 baseURL /api -> localhost:8082）
+  tomcat:
+    uri-encoding: utf-8
+
+logging:
+  level:
+    org.springframework.web.client: DEBUG
+    org.springframework.ai: DEBUG
+    org.springframework.ai.chat.client.advisor: DEBUG
+  config: classpath:log4j2.xml # 设置日志配置文件路径
+
+# ==================================================
+# DashScope 原生 SDK 配置（文生图、文生视频等）
+# ==================================================
+dashscope:
+  api-key: ${DASHSCOPE_API_KEY:sk-your-api-key}   # 你的百炼 API Key

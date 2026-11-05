@@ -1,0 +1,27 @@
+spring:
+  application:
+    name: xiaoha-ai-robot-springboot
+  servlet:
+    encoding:
+      charset: UTF-8
+      force: true
+  profiles:
+    active: dev
+
+
+server:
+  port: 8082
+  tomcat:
+    uri-encoding: utf-8
+
+logging:
+  level:
+    org.springframework.web.client: DEBUG
+    org.springframework.ai: DEBUG
+    org.springframework.ai.chat.client.advisor: DEBUG
+
+# ==================================================
+# DashScope 原生 SDK 配置（文生图、文生视频等）
+# ==================================================
+dashscope:
+  api-key: ${DASHSCOPE_API_KEY:sk-your-api-key}   # 你的百炼 API Key
