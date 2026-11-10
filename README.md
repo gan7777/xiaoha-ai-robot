@@ -42,7 +42,7 @@
 
 ### 后端
 ```bash
-# 1. 准备 PostgreSQL 并启用 pgvector 扩展，执行 src/main/resources/sql 下的建表脚本
+# 1. 准备 PostgreSQL 并启用 pgvector 扩展，执行 src/main/resources/sql/chunk_upload.sql 建分片表
 # 2. 配置模型 API Key（DashScope / DeepSeek）
 export DASHSCOPE_API_KEY=sk-your-api-key
 
@@ -76,3 +76,16 @@ npm run dev
         ├── utils/              # 分片上传、Web Worker MD5
         └── views/              # 聊天页、知识库管理页
 ```
+
+## 已知边界与取舍
+
+如实记录当前版本的简化处理，避免误导：
+
+- **SSE 对话接口未接鉴权**：前端 fetch-event-source 已预留自定义请求头的位置，服务端暂未实现鉴权拦截
+- **合并后的全量 MD5 只告警不阻断**：分片指纹在 Web Worker 中按分片计算，其拼接结果不等于合并后文件的全量 MD5（详见 `ChunkUploadServiceImpl` 注释），故合并前以"分片记录数 + 分片文件逐个存在"保证完整性，全量 MD5 仅记录日志用于核对
+- **会话记忆按条数截断**：固定注入最近 10 条历史，未做 token 精确计数
+- **单用户自用定位**：未设计多租户与权限体系
+
+## License
+
+[MIT](LICENSE)
