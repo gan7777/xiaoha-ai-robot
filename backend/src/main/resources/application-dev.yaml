@@ -17,7 +17,7 @@ spring:
         max-document-batch-size: 10000
         table-name: t_vector_store
   servlet:
-    multipart: # 大文件分片上传：单片 5MB，上限必须大于单片大小
+    multipart: # 大文件分片上传：单片 2MB（与前端 CHUNK_SIZE 一致），上限必须大于单片大小
       max-file-size: 10MB
       max-request-size: 20MB
   datasource:
