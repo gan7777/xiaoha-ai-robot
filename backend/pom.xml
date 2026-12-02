@@ -175,6 +175,18 @@
 <!--            <artifactId>spring-ai-starter-mcp-client-webflux</artifactId>-->
 <!--        </dependency>-->
 
+        <!-- MCP Server：将联网搜索/知识库检索封装为标准 MCP 工具服务（SSE 端点，任意 MCP 客户端可调用） -->
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-starter-mcp-server-webmvc</artifactId>
+        </dependency>
+
+        <!-- Redis：分布式会话记忆（StringRedisTemplate），xiaoha.chat.memory=redis 时启用 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis</artifactId>
+        </dependency>
+
         <!-- Mybatis Plus (Spring Boot 4 专用) -->
         <dependency>
             <groupId>com.baomidou</groupId>

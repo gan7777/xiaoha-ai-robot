@@ -10,6 +10,7 @@ import org.gan.ai.robot.advisor.GuardrailAdvisor;
 import org.gan.ai.robot.advisor.NetworkSearchAdvisor;
 import org.gan.ai.robot.aspect.ApiOperationLog;
 import org.gan.ai.robot.domain.mapper.ChatMessageMapper;
+import org.gan.ai.robot.memory.RedisChatMemory;
 import org.gan.ai.robot.model.vo.*;
 import org.gan.ai.robot.service.ChatService;
 import org.gan.ai.robot.service.SearXNGService;
@@ -17,11 +18,14 @@ import org.gan.ai.robot.service.SearchResultContentFetcherService;
 import org.gan.ai.robot.utils.PageResponse;
 import org.gan.ai.robot.utils.Response;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
 import org.springframework.ai.chat.client.advisor.api.Advisor;
+import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.http.MediaType;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Flux;
@@ -62,6 +66,12 @@ public class ChatController {
      */
     @Resource
     private MeterRegistry meterRegistry;
+
+    /**
+     * Redis 分布式会话记忆（xiaoha.chat.memory=redis 时装配；未开启时为 null，走原 DB 直查口径）
+     */
+    @Resource
+    private ObjectProvider<RedisChatMemory> redisChatMemoryProvider;
 
     /**
      * 新建对话
@@ -107,7 +117,18 @@ public class ChatController {
         advisors.add(new GuardrailAdvisor());
 
         // 1. 对话记忆 Advisor（无论是否联网，都保留上下文）
-        advisors.add(new CustomChatMemoryAdvisor(chatMessageMapper, aiChatReqVO, MEMORY_LIMIT));
+        RedisChatMemory redisChatMemory = redisChatMemoryProvider.getIfAvailable();
+        if (redisChatMemory != null) {
+            // Redis 分布式会话记忆：按 chatId 隔离 + TTL 过期 + DB 读穿透回填
+            advisors.add(MessageChatMemoryAdvisor.builder(redisChatMemory)
+                    .order(2)
+                    .build());
+            chatClientRequestSpec = chatClientRequestSpec.advisors(a ->
+                    a.param(ChatMemory.CONVERSATION_ID, aiChatReqVO.getChatId()));
+        } else {
+            // 默认口径：直接查 PostgreSQL 最近 N 条历史
+            advisors.add(new CustomChatMemoryAdvisor(chatMessageMapper, aiChatReqVO, MEMORY_LIMIT));
+        }
 
         // 2. 联网搜索 Advisor（可选）
         if (networkSearch) {

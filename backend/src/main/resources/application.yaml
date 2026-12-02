@@ -1,6 +1,22 @@
 spring:
   application:
     name: xiaoha-ai-robot-springboot
+  # ==================================================
+  # MCP Server：联网搜索 + 私有知识库检索封装为标准 MCP 工具
+  # 客户端经 SSE 端点（默认 /sse，消息端点 /mcp/message）发现并调用
+  # ==================================================
+  ai:
+    mcp:
+      server:
+        name: xiaoha-ai-robot
+        version: 1.0.0
+  # ==================================================
+  # Redis（xiaoha.chat.memory=redis 时使用；默认 memory 模式不依赖 Redis）
+  # ==================================================
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: 6379
   servlet:
     encoding:
       charset: UTF-8
@@ -23,6 +39,30 @@ server:
 xiaoha:
   auth:
     token: ${XIAOHA_AUTH_TOKEN:}
+  # ==================================================
+  # 统一模型接入层（工厂模式）
+  # provider 指定默认供应商，切换模型只改这一行；供应商均走 OpenAI 兼容协议
+  # 新增供应商 = 在 providers 下加一段配置，不动代码（开闭原则）
+  # ==================================================
+  chat:
+    provider: deepseek
+    providers:
+      deepseek:
+        base-url: ${spring.ai.openai.base-url:https://dashscope.aliyuncs.com/compatible-mode/v1}
+        api-key: ${spring.ai.openai.api-key:${DASHSCOPE_API_KEY:}}
+        model: deepseek-v4.1-flash
+      qwen:
+        base-url: https://dashscope.aliyuncs.com/compatible-mode/v1
+        api-key: ${spring.ai.openai.api-key:${DASHSCOPE_API_KEY:}}
+        model: qwen-max
+    # ==================================================
+    # 会话记忆实现：memory = 默认（直查 PostgreSQL）；redis = Redis 分布式会话
+    # redis 模式：按 chatId 隔离、滑动窗口保留最近 N 条、TTL 过期、DB 读穿透回填
+    # ==================================================
+    memory: memory
+    redis:
+      max-messages: 10
+      ttl-hours: 24
 
 # ==================================================
 # Actuator 可观测端点

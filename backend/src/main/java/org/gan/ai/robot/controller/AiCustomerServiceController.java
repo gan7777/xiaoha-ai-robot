@@ -12,6 +12,7 @@ import org.gan.ai.robot.advisor.CustomerServiceAdvisor;
 import org.gan.ai.robot.advisor.GuardrailAdvisor;
 import org.gan.ai.robot.aspect.ApiOperationLog;
 import org.gan.ai.robot.domain.mapper.ChatMessageMapper;
+import org.gan.ai.robot.factory.ChatModelFactory;
 import org.gan.ai.robot.model.vo.AIResponse;
 import org.gan.ai.robot.model.vo.AiChatReqVO;
 import org.gan.ai.robot.model.vo.customerService.*;
@@ -21,7 +22,6 @@ import org.gan.ai.robot.utils.Response;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.api.Advisor;
 import org.springframework.ai.chat.model.ChatModel;
-import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.beans.factory.annotation.Value;
@@ -54,14 +54,16 @@ public class AiCustomerServiceController {
     private TransactionTemplate transactionTemplate;
 
 
-    @Value("${spring.ai.openai.base-url}")
-    private String baseUrl;
-    @Value("${spring.ai.openai.api-key}")
-    private String apiKey;
     @Value("${customer-service.model}")
     private String model;
     @Value("${customer-service.temperature}")
     private Double temperature;
+
+    /**
+     * 统一模型接入层：按配置构建/缓存 ChatModel，替代原先散落的手动 OpenAiChatModel.builder()
+     */
+    @Resource
+    private ChatModelFactory chatModelFactory;
 
     /**
      * Micrometer 指标注册表（Actuator 自动配置），用于客服对话调用计数
@@ -132,14 +134,8 @@ public class AiCustomerServiceController {
         meterRegistry.counter("xiaoha.chat.request.total",
                 "endpoint", "customer-service").increment();
 
-        // 构建 ChatModel
-        ChatModel chatModel= OpenAiChatModel.builder()
-                .options(OpenAiChatOptions.builder()
-                        .baseUrl(baseUrl)
-                        .apiKey(apiKey)
-                        .model(model)
-                        .build())
-                .build();
+        // 统一模型接入层：按配置获取默认供应商的 ChatModel（切换模型只改 xiaoha.chat.provider）
+        ChatModel chatModel = chatModelFactory.getDefault();
 
         // 动态设置调用的模型名称、温度值
         ChatClient.ChatClientRequestSpec chatClientRequestSpec=ChatClient.create(chatModel)
