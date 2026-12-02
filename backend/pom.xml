@@ -230,6 +230,12 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-validation</artifactId>
         </dependency>
+
+        <!-- Actuator：健康检查与指标暴露（可观测性），含 Micrometer -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
         <!-- 相关工具类 -->
         <dependency>
             <groupId>com.google.guava</groupId>

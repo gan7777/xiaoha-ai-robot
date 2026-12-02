@@ -14,6 +14,27 @@ server:
   tomcat:
     uri-encoding: utf-8
 
+# ==================================================
+# 接口鉴权（对话与知识库接口 /chat/** 与 /customer-service/**）
+# token 为空 = 关闭鉴权（本地开发默认，行为与之前完全一致）
+# 配置后（或注入环境变量 XIAOHA_AUTH_TOKEN）= 强制校验请求头 X-Auth-Token
+# 前端通过 VITE_AUTH_TOKEN 注入同名 token（见 frontend/.env.example）
+# ==================================================
+xiaoha:
+  auth:
+    token: ${XIAOHA_AUTH_TOKEN:}
+
+# ==================================================
+# Actuator 可观测端点
+# /actuator/health 健康检查；/actuator/metrics 指标查询
+# 自定义业务指标：xiaoha.chat.request.total（按 endpoint / networkSearch 打标）
+# ==================================================
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+
 logging:
   level:
     org.springframework.web.client: DEBUG

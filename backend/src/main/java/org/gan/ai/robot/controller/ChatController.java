@@ -1,10 +1,12 @@
 package org.gan.ai.robot.controller;
 
 import com.google.common.collect.Lists;
+import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.gan.ai.robot.advisor.CustomChatMemoryAdvisor;
 import org.gan.ai.robot.advisor.CustomStreamLoggerAndMessage2DBAdvisor;
+import org.gan.ai.robot.advisor.GuardrailAdvisor;
 import org.gan.ai.robot.advisor.NetworkSearchAdvisor;
 import org.gan.ai.robot.aspect.ApiOperationLog;
 import org.gan.ai.robot.domain.mapper.ChatMessageMapper;
@@ -56,6 +58,12 @@ public class ChatController {
     private SearchResultContentFetcherService searchResultContentFetcherService;
 
     /**
+     * Micrometer 指标注册表（Actuator 自动配置），用于对话调用计数
+     */
+    @Resource
+    private MeterRegistry meterRegistry;
+
+    /**
      * 新建对话
      */
     @PostMapping("/new")
@@ -80,6 +88,11 @@ public class ChatController {
         // 是否开启联网搜索
         boolean networkSearch = aiChatReqVO.getNetworkSearch();
 
+        // 自定义业务指标：对话调用计数（可通过 /actuator/metrics/xiaoha.chat.request.total 查询）
+        meterRegistry.counter("xiaoha.chat.request.total",
+                "endpoint", "completion",
+                "networkSearch", String.valueOf(networkSearch)).increment();
+
         // 构建请求
         ChatClient.ChatClientRequestSpec chatClientRequestSpec = chatClient.prompt()
                 .options(OpenAiChatOptions.builder()
@@ -89,6 +102,9 @@ public class ChatController {
 
         // Advisor 集合（注意：每个 Advisor 只添加一次）
         List<Advisor> advisors = Lists.newArrayList();
+
+        // 0. 安全护栏 Advisor（最高优先级：敏感词 / Prompt 注入前置拦截，命中不调用大模型）
+        advisors.add(new GuardrailAdvisor());
 
         // 1. 对话记忆 Advisor（无论是否联网，都保留上下文）
         advisors.add(new CustomChatMemoryAdvisor(chatMessageMapper, aiChatReqVO, MEMORY_LIMIT));

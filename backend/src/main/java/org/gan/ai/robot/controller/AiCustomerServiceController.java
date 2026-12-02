@@ -3,11 +3,13 @@ package org.gan.ai.robot.controller;
 
 import cn.hutool.ai.core.AIService;
 import com.google.common.collect.Lists;
+import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 
 import org.gan.ai.robot.advisor.CustomStreamLoggerAndMessage2DBAdvisor;
 import org.gan.ai.robot.advisor.CustomerServiceAdvisor;
+import org.gan.ai.robot.advisor.GuardrailAdvisor;
 import org.gan.ai.robot.aspect.ApiOperationLog;
 import org.gan.ai.robot.domain.mapper.ChatMessageMapper;
 import org.gan.ai.robot.model.vo.AIResponse;
@@ -60,6 +62,12 @@ public class AiCustomerServiceController {
     private String model;
     @Value("${customer-service.temperature}")
     private Double temperature;
+
+    /**
+     * Micrometer 指标注册表（Actuator 自动配置），用于客服对话调用计数
+     */
+    @Resource
+    private MeterRegistry meterRegistry;
 
 
     /**
@@ -120,6 +128,10 @@ public class AiCustomerServiceController {
         // 用户消息
        String userMessage=chatReqVO.getMessage();
 
+        // 自定义业务指标：客服对话调用计数（可通过 /actuator/metrics/xiaoha.chat.request.total 查询）
+        meterRegistry.counter("xiaoha.chat.request.total",
+                "endpoint", "customer-service").increment();
+
         // 构建 ChatModel
         ChatModel chatModel= OpenAiChatModel.builder()
                 .options(OpenAiChatOptions.builder()
@@ -139,6 +151,10 @@ public class AiCustomerServiceController {
 
         // Advisor 集合
         List<Advisor> advisors= Lists.newArrayList();
+
+        // 0. 安全护栏 Advisor（最高优先级：敏感词 / Prompt 注入前置拦截，命中不调用大模型）
+        advisors.add(new GuardrailAdvisor());
+
         advisors.add(new CustomerServiceAdvisor(vectorStore));
 
         // 2. 再添加 日志和入库 Advisor（负责打印日志和保存消息）

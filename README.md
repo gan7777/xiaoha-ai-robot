@@ -20,7 +20,8 @@
 - 自定义 Advisor 实现两段式落库：用户消息随请求先落库，AI 消息在 `doFinally` 按信号类型兜底落库（正常完成/用户取消/异常分别标记完整性），前端对不完整回答渲染警示
 
 ### 2. Advisor 责任链（Spring AI）
-四个自定义 `StreamAdvisor`，按 `getOrder()` 编排：
+五个自定义 `StreamAdvisor`，按 `getOrder()` 编排：
+- **安全护栏 Advisor（order=0）**：敏感词 / Prompt 注入词库前置拦截（词库外置 `guardrail/blocklist.txt` 可配置），命中直接短路返回拒绝文案，不调用大模型，拦截记录同样落库留痕
 - **记忆 Advisor（order=2）**：按 chatId 查最近 10 条历史（倒序捞、升序注入），拼接多轮上下文
 - **RAG 客服 Advisor（order=1）**：PGVector 向量检索 + 提示词模板重建
 - **联网搜索 Advisor（order=1）**：SearXNG 并发抓取 10 条结果（单条 7s 超时、completeOnTimeout 兜底）
@@ -37,6 +38,10 @@
 - 断点续传：check 接口返回已传分片序号，前端仅补传缺失分片
 - 秒传：按 fileMd5 + 状态命中（排除上传中/失败），0 字节传输直接完成
 - 合并前校验分片记录数与分片文件完整性，按 chunk_index 排序合并
+
+### 5. 接口鉴权与可观测性
+- **Token 鉴权拦截器**：配置 `xiaoha.auth.token`（环境变量 `XIAOHA_AUTH_TOKEN`）后，`/chat/**` 与 `/customer-service/**` 强制校验 `X-Auth-Token` 请求头，缺失或不匹配返回 401；不配置则放行（本地开发向后兼容），前端经 `VITE_AUTH_TOKEN`（见 `.env.example`）注入同一 token
+- **Actuator + Micrometer**：暴露 `/actuator/health`、`/actuator/metrics`；自定义业务指标 `xiaoha.chat.request.total`（按 endpoint / networkSearch 打标），对话调用量可直接查询
 
 ## 快速开始
 
@@ -66,8 +71,9 @@ npm run dev
 ```
 ├── backend/                    # Spring Boot 后端
 │   └── src/main/java/org/gan/ai/robot/
-│       ├── advisor/            # 自定义 Advisor 链（记忆/RAG/联网/落库）
-│       ├── config/             # 线程池、ChatClient 等配置
+│       ├── advisor/            # 自定义 Advisor 链（护栏/记忆/RAG/联网/落库）
+│       ├── config/             # 线程池、ChatClient、WebMvc 鉴权等配置
+│       ├── interceptor/        # Token 鉴权拦截器
 │       ├── controller/         # SSE 对话、知识库、分片上传接口
 │       ├── service/            # 业务实现
 │       └── event/              # 向量化异步事件
@@ -81,7 +87,7 @@ npm run dev
 
 如实记录当前版本的简化处理，避免误导：
 
-- **SSE 对话接口未接鉴权**：前端 fetch-event-source 已预留自定义请求头的位置，服务端暂未实现鉴权拦截
+- **接口鉴权默认关闭**：鉴权能力已内置（见特性 5 的 Token 拦截器），默认不配置 token 以便本地直接运行；生产部署时通过环境变量 `XIAOHA_AUTH_TOKEN` 开启
 - **合并后的全量 MD5 只告警不阻断**：分片指纹在 Web Worker 中按分片计算，其拼接结果不等于合并后文件的全量 MD5（详见 `ChunkUploadServiceImpl` 注释），故合并前以"分片记录数 + 分片文件逐个存在"保证完整性，全量 MD5 仅记录日志用于核对
 - **会话记忆按条数截断**：固定注入最近 10 条历史，未做 token 精确计数
 - **单用户自用定位**：未设计多租户与权限体系

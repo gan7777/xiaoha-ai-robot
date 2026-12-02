@@ -376,6 +376,9 @@ const sendMessage = async () => {
       signal: signal,
       headers: {
         'Content-Type': 'application/json',
+        // Token 鉴权：与后端 xiaoha.auth.token / XIAOHA_AUTH_TOKEN 一致；
+        // 后端未配置 token 时放行，此处留空不影响本地开发
+        'X-Auth-Token': import.meta.env.VITE_AUTH_TOKEN || '',
       },
       body: JSON.stringify(requestBody),
       onmessage(msg) {
